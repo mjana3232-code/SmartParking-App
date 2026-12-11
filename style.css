@@ -87,7 +87,6 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
-  margin-bottom: 18px;
 }
 
 .slot-card {
@@ -170,19 +169,68 @@ button.secondary { background: #475569; }
 button.danger { background: #dc2626; }
 button.success { background: linear-gradient(135deg, #10b981, #059669); }
 
-.card {
-  background: #0f172a;
-  padding: 18px;
-  border-radius: 16px;
-  border: 1px solid #38bdf8;
-  margin-top: 14px;
+/* Center Popup Modal Overlay */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  z-index: 1000;
+  animation: fadeIn 0.2s ease-out;
 }
 
-.card h2 {
-  font-size: 17px;
+.modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 370px;
+  background: #0f172a;
+  padding: 24px 20px 20px;
+  border-radius: 20px;
+  border: 1.5px solid #38bdf8;
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.65);
+  animation: popIn 0.22s ease-out;
+}
+
+.modal-card h2 {
+  font-size: 19px;
   color: #38bdf8;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   text-align: center;
+}
+
+.close-x {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 30px !important;
+  height: 30px;
+  padding: 0 !important;
+  border-radius: 50%;
+  background: #1e293b !important;
+  color: #94a3b8;
+  font-size: 18px;
+  line-height: 30px;
+  text-align: center;
+}
+
+.close-x:hover {
+  color: #ffffff;
+  background: #334155 !important;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes popIn {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
 
 .ticket-info {
@@ -200,9 +248,9 @@ button.success { background: linear-gradient(135deg, #10b981, #059669); }
 
 input {
   width: 100%;
-  padding: 10px;
+  padding: 11px 12px;
   margin-bottom: 10px;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid #334155;
   background: #1e293b;
   color: white;

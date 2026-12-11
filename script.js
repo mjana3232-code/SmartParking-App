@@ -15,8 +15,9 @@ const db = firebase.database();
 
 let selectedSlot = null;
 let isDemoMode = true; // وضع العرض السريع 20 ثانية مفعّل افتراضياً للمناقشة
-let activeTimers = {}; // تخزين العدادات لكل مكان
-let warnedBookings = {}; // منع تكرار إشعار التحذير
+let activeTimers = {};
+let warnedBookings = {};
+let isTicketMinimized = false;
 
 const slots = {
   1: 'available',
@@ -55,7 +56,7 @@ document.getElementById('toggle-mode-btn').addEventListener('click', () => {
   showToast(isDemoMode ? 'Demo Mode: 20 seconds auto-cancel' : 'Real Mode: 15 minutes auto-cancel');
 });
 
-// عرض تذكرة الحجز النشط
+// عرض نافذة تذكرة الحجز في نص الشاشة
 function showTicket(bookingData, currentState = 'reserved') {
   selectedSlot = bookingData.slot;
   document.getElementById('ticket-slot').innerText = `Slot 0${bookingData.slot}`;
@@ -63,8 +64,10 @@ function showTicket(bookingData, currentState = 'reserved') {
   document.getElementById('ticket-plate').innerText = bookingData.carPlate;
   document.getElementById('gate-pin').innerText = bookingData.pin;
 
-  document.getElementById('booking-section').classList.add('hidden');
-  document.getElementById('ticket-section').classList.remove('hidden');
+  document.getElementById('booking-modal').classList.add('hidden');
+  if (!isTicketMinimized) {
+    document.getElementById('ticket-modal').classList.remove('hidden');
+  }
 
   const timerBox = document.getElementById('ticket-timer-box');
   const arrivalBtn = document.getElementById('confirm-arrival-btn');
@@ -99,7 +102,8 @@ function cancelCurrentBooking(slotNumber, reason = 'manual') {
   const savedBooking = JSON.parse(localStorage.getItem('smartParkBooking'));
   if (savedBooking && savedBooking.slot === slotNumber) {
     localStorage.removeItem('smartParkBooking');
-    document.getElementById('ticket-section').classList.add('hidden');
+    document.getElementById('ticket-modal').classList.add('hidden');
+    isTicketMinimized = false;
     selectedSlot = null;
   }
 
@@ -139,7 +143,6 @@ function startSlotTimer(slotNumber, expiresAt) {
 
     if (remainingSec <= 0) {
       stopSlotTimer(slotNumber);
-      // لو المكان لسه reserved والوقت خلص -> إلغاء تلقائي فوراً
       if (slots[slotNumber] === 'reserved') {
         cancelCurrentBooking(slotNumber, 'timeout');
       }
@@ -152,14 +155,12 @@ function startSlotTimer(slotNumber, expiresAt) {
       badge.textContent = formatted;
     }
 
-    // تحديث العداد جوه التذكرة لو ده حجز اليوزر الحالي
     const savedBooking = JSON.parse(localStorage.getItem('smartParkBooking'));
     if (savedBooking && savedBooking.slot === slotNumber) {
       const ticketBox = document.getElementById('ticket-timer-box');
       ticketBox.innerHTML = `Auto-cancel in: <strong id="ticket-countdown">${formatted}</strong>`;
     }
 
-    // تنبيه لما يتبقى 5 ثواني في الديمو أو دقيقتين في الوضع العادي
     const warningThreshold = isDemoMode ? 5 : 120;
     if (remainingSec <= warningThreshold) {
       if (badge) badge.classList.add('urgent');
@@ -200,14 +201,14 @@ db.ref('/').on('value', (snapshot) => {
 
   updateLCD();
 
-  // مزامنة التذكرة المحفوظة للمستخدم
   if (savedBooking) {
     const remoteState = data[`slot${savedBooking.slot}`];
     if (remoteState === 'reserved' || remoteState === 'occupied') {
       showTicket(savedBooking, remoteState);
     } else {
       localStorage.removeItem('smartParkBooking');
-      document.getElementById('ticket-section').classList.add('hidden');
+      document.getElementById('ticket-modal').classList.add('hidden');
+      isTicketMinimized = false;
       selectedSlot = null;
     }
   }
@@ -217,10 +218,10 @@ db.ref('/').on('value', (snapshot) => {
 function handleSlotAction(slotNumber) {
   const savedBooking = JSON.parse(localStorage.getItem('smartParkBooking'));
 
-  if (slots[slotNumber] === 'reserved' && savedBooking && savedBooking.slot === slotNumber) {
-    if (confirm(`Cancel reservation for Slot 0${slotNumber}?`)) {
-      cancelCurrentBooking(slotNumber, 'manual');
-    }
+  // لو اليوزر ضغط على الكارت الخاص بحجزه النشط يفتحله التذكرة في نص الشاشة
+  if (savedBooking && savedBooking.slot === slotNumber && (slots[slotNumber] === 'reserved' || slots[slotNumber] === 'occupied')) {
+    isTicketMinimized = false;
+    showTicket(savedBooking, slots[slotNumber]);
     return;
   }
 
@@ -233,14 +234,34 @@ function handleSlotAction(slotNumber) {
 
   selectedSlot = slotNumber;
   document.getElementById('selected-slot-text').innerText = `Slot 0${slotNumber}`;
-  document.getElementById('booking-section').classList.remove('hidden');
-  document.getElementById('ticket-section').classList.add('hidden');
+  document.getElementById('booking-modal').classList.remove('hidden');
+  document.getElementById('ticket-modal').classList.add('hidden');
 }
 
-// قفل الفورم
-document.getElementById('cancel-form-btn').addEventListener('click', () => {
-  document.getElementById('booking-section').classList.add('hidden');
+// قفل نافذة الحجز في نص الشاشة
+function closeBookingModal() {
+  document.getElementById('booking-modal').classList.add('hidden');
   selectedSlot = null;
+}
+
+document.getElementById('cancel-form-btn').addEventListener('click', closeBookingModal);
+document.getElementById('close-booking-x').addEventListener('click', closeBookingModal);
+
+// تصغير نافذة التذكرة مؤقتاً (مع إمكانية فتحها تاني من الكارت)
+document.getElementById('close-ticket-x').addEventListener('click', () => {
+  document.getElementById('ticket-modal').classList.add('hidden');
+  isTicketMinimized = true;
+});
+
+// قفل النافذة لو ضغطتي على الخلفية الغامقة برا الكارت
+document.getElementById('booking-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'booking-modal') closeBookingModal();
+});
+document.getElementById('ticket-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'ticket-modal') {
+    document.getElementById('ticket-modal').classList.add('hidden');
+    isTicketMinimized = true;
+  }
 });
 
 // 4. تأكيد الحجز وحساب وقت الانتهاء
@@ -271,6 +292,7 @@ document.getElementById('confirm-btn').addEventListener('click', () => {
   };
   localStorage.setItem('smartParkBooking', JSON.stringify(bookingData));
 
+  isTicketMinimized = false;
   showTicket(bookingData, 'reserved');
   showToast(`Slot 0${selectedSlot} reserved! Arrive before timer ends.`);
 
@@ -323,7 +345,7 @@ function updateSlotUI(slotNumber, state, savedBooking = null) {
   } else if (state === 'reserved') {
     statusText.innerText = 'Reserved';
     if (savedBooking && savedBooking.slot === slotNumber) {
-      btn.innerText = 'Cancel Booking';
+      btn.innerText = 'Show Gate Pass';
       btn.disabled = false;
     } else {
       btn.innerText = 'Reserved';
@@ -331,8 +353,13 @@ function updateSlotUI(slotNumber, state, savedBooking = null) {
     }
   } else if (state === 'occupied') {
     statusText.innerText = 'Occupied';
-    btn.innerText = 'In Use';
-    btn.disabled = true;
+    if (savedBooking && savedBooking.slot === slotNumber) {
+      btn.innerText = 'Show Gate Pass';
+      btn.disabled = false;
+    } else {
+      btn.innerText = 'In Use';
+      btn.disabled = true;
+    }
   }
 }
 

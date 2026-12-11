@@ -62,9 +62,12 @@
         <button onclick="handleSlotAction(4)">Book Now</button>
       </div>
     </div>
+  </div>
 
-    <!-- فورم إدخال بيانات الحجز -->
-    <div id="booking-section" class="card hidden">
+  <!-- نافذة الحجز في نص الشاشة (Popup Modal) -->
+  <div id="booking-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <button type="button" id="close-booking-x" class="close-x" title="Close">&times;</button>
       <h2>Book <span id="selected-slot-text">Slot 01</span></h2>
       <input type="text" id="driver-name" placeholder="Driver Name (e.g. Jana Mohamed)" />
       <input type="text" id="car-plate" placeholder="Car Plate (e.g. ABC 123)" />
@@ -73,9 +76,12 @@
         <button type="button" id="confirm-btn">Confirm Booking</button>
       </div>
     </div>
+  </div>
 
-    <!-- تذكرة الحجز النشط والتحكم في الوصول -->
-    <div id="ticket-section" class="card hidden">
+  <!-- نافذة تذكرة الحجز في نص الشاشة (Popup Modal) -->
+  <div id="ticket-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <button type="button" id="close-ticket-x" class="close-x" title="Minimize">&times;</button>
       <h2>Active Gate Pass</h2>
       <div class="ticket-info">
         <p><strong>Spot:</strong> <span id="ticket-slot">Slot 01</span></p>
