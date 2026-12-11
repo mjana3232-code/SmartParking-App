@@ -21,8 +21,8 @@
 
       <!-- زرار التبديل السريع للتجربة قدام المعيدة -->
       <div class="demo-bar">
-        <span id="mode-label">Mode: Demo (20s timeout)</span>
-        <button type="button" id="toggle-mode-btn" class="mini-btn">Switch to 15m</button>
+        <span id="mode-label">Mode: Demo (2 EGP / sec)</span>
+        <button type="button" id="toggle-mode-btn" class="mini-btn">Switch to Real</button>
       </div>
 
       <div id="lcd-display">FREE: 4/4 - WELCOME</div>
@@ -34,32 +34,40 @@
         <span class="led"></span>
         <h3>Slot 01</h3>
         <p class="status">Available</p>
-        <div class="timer-badge hidden" id="timer-1">00:20</div>
-        <button onclick="handleSlotAction(1)">Book Now</button>
+        <div class="timer-badge hidden" id="timer-1">00:00 | 0.00 EGP</div>
+        <div class="card-actions" id="actions-1">
+          <button onclick="handleSlotAction(1)">Book Now</button>
+        </div>
       </div>
 
       <div class="slot-card available" id="slot-2">
         <span class="led"></span>
         <h3>Slot 02</h3>
         <p class="status">Available</p>
-        <div class="timer-badge hidden" id="timer-2">00:20</div>
-        <button onclick="handleSlotAction(2)">Book Now</button>
+        <div class="timer-badge hidden" id="timer-2">00:00 | 0.00 EGP</div>
+        <div class="card-actions" id="actions-2">
+          <button onclick="handleSlotAction(2)">Book Now</button>
+        </div>
       </div>
 
       <div class="slot-card available" id="slot-3">
         <span class="led"></span>
         <h3>Slot 03</h3>
         <p class="status">Available</p>
-        <div class="timer-badge hidden" id="timer-3">00:20</div>
-        <button onclick="handleSlotAction(3)">Book Now</button>
+        <div class="timer-badge hidden" id="timer-3">00:00 | 0.00 EGP</div>
+        <div class="card-actions" id="actions-3">
+          <button onclick="handleSlotAction(3)">Book Now</button>
+        </div>
       </div>
 
       <div class="slot-card available" id="slot-4">
         <span class="led"></span>
         <h3>Slot 04</h3>
         <p class="status">Available</p>
-        <div class="timer-badge hidden" id="timer-4">00:20</div>
-        <button onclick="handleSlotAction(4)">Book Now</button>
+        <div class="timer-badge hidden" id="timer-4">00:00 | 0.00 EGP</div>
+        <div class="card-actions" id="actions-4">
+          <button onclick="handleSlotAction(4)">Book Now</button>
+        </div>
       </div>
     </div>
   </div>
@@ -69,6 +77,7 @@
     <div class="modal-card">
       <button type="button" id="close-booking-x" class="close-x" title="Close">&times;</button>
       <h2>Book <span id="selected-slot-text">Slot 01</span></h2>
+      <p class="rate-hint">Rate: 2 EGP/sec (Demo) | 20 EGP/hr (Real)</p>
       <input type="text" id="driver-name" placeholder="Driver Name (e.g. Jana Mohamed)" />
       <input type="text" id="car-plate" placeholder="Car Plate (e.g. ABC 123)" />
       <div class="btn-row">
@@ -78,7 +87,7 @@
     </div>
   </div>
 
-  <!-- نافذة تذكرة الحجز في نص الشاشة (Popup Modal) -->
+  <!-- نافذة تذكرة الحجز والعداد المباشر في نص الشاشة -->
   <div id="ticket-modal" class="modal-overlay hidden">
     <div class="modal-card">
       <button type="button" id="close-ticket-x" class="close-x" title="Minimize">&times;</button>
@@ -93,17 +102,45 @@
         Gate PIN: <span id="gate-pin">0000</span>
       </div>
 
-      <div id="ticket-timer-box" class="ticket-timer">
-        Auto-cancel in: <strong id="ticket-countdown">00:20</strong>
+      <!-- عداد مدة الوقوف والتكلفة المباشرة -->
+      <div id="parking-meter-box" class="meter-box">
+        <div class="meter-row">
+          <span>Duration:</span>
+          <strong id="parked-duration">00:00</strong>
+        </div>
+        <div class="meter-row fee-highlight">
+          <span>Current Fee:</span>
+          <strong id="current-fee">0.00 EGP</strong>
+        </div>
       </div>
 
-      <div class="btn-row" style="margin-top: 12px;">
-        <button type="button" id="confirm-arrival-btn" class="success">I Arrived (Park)</button>
-        <button type="button" id="cancel-booking-btn" class="danger">Cancel</button>
+      <button type="button" id="leave-spot-btn" class="warning-btn" style="margin-top: 12px;">
+        Leave (End & Pay)
+      </button>
+    </div>
+  </div>
+
+  <!-- نافذة الفاتورة النهائية عند الضغط على Leave -->
+  <div id="receipt-modal" class="modal-overlay hidden">
+    <div class="modal-card receipt-card">
+      <h2>Parking Receipt</h2>
+      <p class="receipt-sub">Thank you for using SmartPark IoT</p>
+
+      <div class="ticket-info">
+        <p><strong>Spot:</strong> <span id="rec-slot">Slot 01</span></p>
+        <p><strong>Driver:</strong> <span id="rec-driver">-</span></p>
+        <p><strong>Car Plate:</strong> <span id="rec-plate">-</span></p>
+        <p><strong>Total Duration:</strong> <span id="rec-duration">00:00</span></p>
+        <p><strong>Applied Rate:</strong> <span id="rec-rate">2 EGP / sec</span></p>
       </div>
 
-      <button type="button" id="leave-spot-btn" class="secondary hidden" style="margin-top: 10px;">
-        Leave Spot (End Parking)
+      <div class="total-due-box">
+        <span>Total Amount Due</span>
+        <strong id="rec-total">0.00 EGP</strong>
+      </div>
+
+      <button type="button" id="close-receipt-btn" class="success" style="margin-top: 14px;">
+        Done (Paid)
       </button>
     </div>
   </div>
