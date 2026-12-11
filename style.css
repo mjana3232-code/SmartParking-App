@@ -51,7 +51,7 @@ body {
   padding: 6px 12px;
   border-radius: 10px;
   margin-bottom: 12px;
-  font-size: 12px;
+  font-size: 11.5px;
   color: #cbd5e1;
 }
 
@@ -131,11 +131,17 @@ body {
   border: 1px solid #f59e0b;
   color: #fbbf24;
   font-family: monospace;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: bold;
   padding: 4px 8px;
   border-radius: 8px;
   margin-bottom: 10px;
+}
+
+.timer-badge.parked {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: #38bdf8;
+  color: #38bdf8;
 }
 
 .timer-badge.urgent {
@@ -168,6 +174,7 @@ button:disabled { background: #475569; cursor: not-allowed; opacity: 0.6; }
 button.secondary { background: #475569; }
 button.danger { background: #dc2626; }
 button.success { background: linear-gradient(135deg, #10b981, #059669); }
+button.warning-btn { background: linear-gradient(135deg, #f59e0b, #d97706); }
 
 /* Center Popup Modal Overlay */
 .modal-overlay {
@@ -199,8 +206,15 @@ button.success { background: linear-gradient(135deg, #10b981, #059669); }
 .modal-card h2 {
   font-size: 19px;
   color: #38bdf8;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   text-align: center;
+}
+
+.rate-hint, .receipt-sub {
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+  margin-bottom: 12px;
 }
 
 .close-x {
@@ -236,7 +250,7 @@ button.success { background: linear-gradient(135deg, #10b981, #059669); }
 .ticket-info {
   font-size: 13px;
   color: #cbd5e1;
-  line-height: 1.7;
+  line-height: 1.8;
   background: #1e293b;
   padding: 10px 12px;
   border-radius: 10px;
@@ -291,6 +305,62 @@ input:focus {
 .ticket-timer.urgent {
   color: #f87171;
   background: rgba(239, 68, 68, 0.15);
+}
+
+/* Live Parking Duration & Fee Meter */
+.meter-box {
+  margin-top: 10px;
+  background: #1e293b;
+  border: 1px solid #10b981;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.meter-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: #cbd5e1;
+  padding: 3px 0;
+}
+
+.meter-row.fee-highlight {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed #334155;
+  font-size: 15px;
+  color: #34d399;
+}
+
+/* Final Receipt Box */
+.receipt-card {
+  border-color: #10b981;
+}
+
+.receipt-card h2 {
+  color: #34d399;
+}
+
+.total-due-box {
+  margin-top: 12px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1.5px solid #10b981;
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+}
+
+.total-due-box span {
+  display: block;
+  font-size: 12px;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
+
+.total-due-box strong {
+  font-size: 24px;
+  color: #34d399;
 }
 
 /* Toast Notification */
