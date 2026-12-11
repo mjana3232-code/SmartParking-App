@@ -1,0 +1,151 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+  background: #0f172a;
+  color: #f8fafc;
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.app-container {
+  width: 100%;
+  max-width: 420px;
+  background: #1e293b;
+  border-radius: 24px;
+  padding: 24px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+  border: 1px solid #334155;
+}
+
+/* Header & LCD Display */
+.app-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.app-header h1 {
+  font-size: 24px;
+  color: #38bdf8;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: #94a3b8;
+  margin-bottom: 14px;
+}
+
+#lcd-display {
+  background: #064e3b;
+  color: #34d399;
+  font-family: 'Courier New', monospace;
+  font-weight: bold;
+  padding: 12px;
+  border-radius: 10px;
+  border: 2px solid #10b981;
+  letter-spacing: 1px;
+  box-shadow: inset 0 0 10px rgba(16, 185, 129, 0.3);
+}
+
+/* 2x2 Parking Slots Grid */
+.slots-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.slot-card {
+  background: #0f172a;
+  border-radius: 16px;
+  padding: 16px;
+  text-align: center;
+  border: 2px solid #334155;
+  position: relative;
+  transition: 0.3s;
+}
+
+/* LED Indicator */
+.led {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-bottom: 8px;
+}
+
+/* Slot States: Available, Reserved, Occupied */
+.slot-card.available { border-color: #10b981; }
+.slot-card.available .led { background: #10b981; box-shadow: 0 0 10px #10b981; }
+.slot-card.available .status { color: #34d399; }
+
+.slot-card.reserved { border-color: #f59e0b; }
+.slot-card.reserved .led { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; }
+.slot-card.reserved .status { color: #fbbf24; }
+
+.slot-card.occupied { border-color: #ef4444; }
+.slot-card.occupied .led { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+.slot-card.occupied .status { color: #f87171; }
+
+.slot-card h3 { font-size: 18px; margin-bottom: 4px; }
+.status { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+
+/* Buttons & Inputs */
+button {
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0284c7, #0d9488);
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button:hover { opacity: 0.9; }
+button:disabled { background: #475569; cursor: not-allowed; }
+button.secondary { background: #475569; }
+button.danger { background: #dc2626; margin-top: 12px; }
+
+.card {
+  background: #0f172a;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid #38bdf8;
+  margin-top: 16px;
+}
+
+.card h2 { font-size: 17px; color: #38bdf8; margin-bottom: 12px; }
+
+input {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: white;
+}
+
+.btn-row { display: flex; gap: 8px; }
+
+.pin-box {
+  background: #1e293b;
+  padding: 12px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 18px;
+  margin-top: 10px;
+  border: 1px dashed #38bdf8;
+  color: #38bdf8;
+  font-weight: bold;
+}
+
+.hidden { display: none; }

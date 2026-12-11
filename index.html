@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartPark IoT</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 420px;
+      background: #1e293b;
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      border: 1px solid #334155;
+    }
+
+    /* Header & LCD Display */
+    .app-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .app-header h1 {
+      font-size: 24px;
+      color: #38bdf8;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 14px;
+    }
+
+    #lcd-display {
+      background: #064e3b;
+      color: #34d399;
+      font-family: 'Courier New', monospace;
+      font-weight: bold;
+      padding: 12px;
+      border-radius: 10px;
+      border: 2px solid #10b981;
+      letter-spacing: 1px;
+      box-shadow: inset 0 0 10px rgba(16, 185, 129, 0.3);
+    }
+
+    /* 2x2 Parking Slots Grid */
+    .slots-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .slot-card {
+      background: #0f172a;
+      border-radius: 16px;
+      padding: 16px;
+      text-align: center;
+      border: 2px solid #334155;
+      position: relative;
+      transition: 0.3s;
+    }
+
+    /* LED Indicator */
+    .led {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-bottom: 8px;
+    }
+
+    /* Slot States: Available, Reserved, Occupied */
+    .slot-card.available { border-color: #10b981; }
+    .slot-card.available .led { background: #10b981; box-shadow: 0 0 10px #10b981; }
+    .slot-card.available .status { color: #34d399; }
+
+    .slot-card.reserved { border-color: #f59e0b; }
+    .slot-card.reserved .led { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; }
+    .slot-card.reserved .status { color: #fbbf24; }
+
+    .slot-card.occupied { border-color: #ef4444; }
+    .slot-card.occupied .led { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+    .slot-card.occupied .status { color: #f87171; }
+
+    .slot-card h3 { font-size: 18px; margin-bottom: 4px; }
+    .status { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+
+    /* Buttons & Inputs */
+    button {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover { opacity: 0.9; }
+    button:disabled { background: #475569; cursor: not-allowed; }
+    button.secondary { background: #475569; }
+    button.danger { background: #dc2626; margin-top: 12px; }
+
+    .card {
+      background: #0f172a;
+      padding: 18px;
+      border-radius: 16px;
+      border: 1px solid #38bdf8;
+      margin-top: 16px;
+    }
+
+    .card h2 { font-size: 17px; color: #38bdf8; margin-bottom: 12px; }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: white;
+    }
+
+    .btn-row { display: flex; gap: 8px; }
+
+    .pin-box {
+      background: #1e293b;
+      padding: 12px;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 18px;
+      margin-top: 10px;
+      border: 1px dashed #38bdf8;
+      color: #38bdf8;
+      font-weight: bold;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <main class="app-container">
+    <!-- 1. Header & LCD Display -->
+    <header class="app-header">
+      <h1>SmartPark IoT</h1>
+      <p class="subtitle">Automated Garage Booking</p>
+      <div id="lcd-display">FREE: 4/4 - WELCOME</div>
+    </header>
+
+    <!-- 2. 4 Parking Slots Grid -->
+    <section class="slots-grid">
+      <div class="slot-card available" id="slot-1">
+        <span class="led"></span>
+        <h3>Slot 01</h3>
+        <p class="status">Available</p>
+        <button onclick="openBooking(1)">Book Now</button>
+      </div>
+
+      <div class="slot-card available" id="slot-2">
+        <span class="led"></span>
+        <h3>Slot 02</h3>
+        <p class="status">Available</p>
+        <button onclick="openBooking(2)">Book Now</button>
+      </div>
+
+      <div class="slot-card available" id="slot-3">
+        <span class="led"></span>
+        <h3>Slot 03</h3>
+        <p class="status">Available</p>
+        <button onclick="openBooking(3)">Book Now</button>
+      </div>
+
+      <div class="slot-card available" id="slot-4">
+        <span class="led"></span>
+        <h3>Slot 04</h3>
+        <p class="status">Available</p>
+        <button onclick="openBooking(4)">Book Now</button>
+      </div>
+    </section>
+
+    <!-- 3. Booking Form (Hidden at start) -->
+    <section id="booking-section" class="card hidden">
+      <h2>Book <span id="selected-slot-text">Slot 01</span></h2>
+      <input type="text" id="driver-name" placeholder="Driver Name" required>
+      <input type="text" id="car-plate" placeholder="Car Plate (e.g. ABC 123)" required>
+      <div class="btn-row">
+        <button id="confirm-btn">Confirm Booking</button>
+        <button id="cancel-form-btn" type="button" class="secondary">Close</button>
+      </div>
+    </section>
+
+    <!-- 4. Active Booking Ticket (Hidden at start) -->
+    <section id="ticket-section" class="card hidden">
+      <h2>Active Booking Pass</h2>
+      <p>Slot: <strong id="ticket-slot">Slot 01</strong></p>
+      <p>Driver: <strong id="ticket-driver">---</strong></p>
+      <p>Car Plate: <strong id="ticket-plate">---</strong></p>
+      <div class="pin-box">Gate PIN: <span id="gate-pin">0000</span></div>
+      <button id="cancel-booking-btn" class="danger">Cancel Booking</button>
+    </section>
+  </main>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+  <script>
+    // 1. إعدادات الربط مع مشروع Firebase الخاص بيكي
+    const firebaseConfig = {
+      apiKey: "AIzaSyBa3xc526BFXPVFy2jZr_zCy97aBWebd_Q",
+      authDomain: "smartpark-iot-6f3ba.firebaseapp.com",
+      databaseURL: "https://smartpark-iot-6f3ba-default-rtdb.firebaseio.com",
+      projectId: "smartpark-iot-6f3ba",
+      storageBucket: "smartpark-iot-6f3ba.firebasestorage.app",
+      messagingSenderId: "581115102346",
+      appId: "1:581115102346:web:aeb41d1e9475afc0be1973",
+      measurementId: "G-YTGY0REHP6"
+    };
+
+    // تشغيل Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let selectedSlot = null;
+
+    // حالة الأماكن الـ 4 في البداية
+    const slots = {
+      1: 'available',
+      2: 'available',
+      3: 'available',
+      4: 'available'
+    };
+
+    // 2. المزامنة اللحظية مع Firebase
+    db.ref('/').on('value', (snapshot) => {
+      const data = snapshot.val();
+      if (!data) return;
+
+      for (let i = 1; i <= 4; i++) {
+        const status = data[`slot${i}`];
+        if (status) {
+          slots[i] = status;
+          updateSlotUI(i, status);
+        }
+      }
+      updateLCD();
+    });
+
+    // 3. فتح فورم الحجز عند الضغط على Book Now
+    function openBooking(slotNumber) {
+      if (slots[slotNumber] !== 'available') return;
+
+      selectedSlot = slotNumber;
+      document.getElementById('selected-slot-text').innerText = `Slot 0${slotNumber}`;
+      document.getElementById('booking-section').classList.remove('hidden');
+      document.getElementById('ticket-section').classList.add('hidden');
+    }
+
+    // 4. قفل الفورم لو المستخدم غير رأيه
+    document.getElementById('cancel-form-btn').addEventListener('click', () => {
+      document.getElementById('booking-section').classList.add('hidden');
+    });
+
+    // 5. تأكيد الحجز وإرسال البيانات لـ Firebase
+    document.getElementById('confirm-btn').addEventListener('click', () => {
+      const driverName = document.getElementById('driver-name').value.trim();
+      const carPlate = document.getElementById('car-plate').value.trim();
+
+      if (!driverName || !carPlate) {
+        alert('Please enter both Driver Name and Car Plate!');
+        return;
+      }
+
+      const randomPin = Math.floor(1000 + Math.random() * 9000);
+
+      db.ref('/').update({
+        [`slot${selectedSlot}`]: 'reserved',
+        gate_pin: randomPin
+      });
+
+      document.getElementById('ticket-slot').innerText = `Slot 0${selectedSlot}`;
+      document.getElementById('ticket-driver').innerText = driverName;
+      document.getElementById('ticket-plate').innerText = carPlate.toUpperCase();
+      document.getElementById('gate-pin').innerText = randomPin;
+
+      document.getElementById('booking-section').classList.add('hidden');
+      document.getElementById('ticket-section').classList.remove('hidden');
+
+      document.getElementById('driver-name').value = '';
+      document.getElementById('car-plate').value = '';
+    });
+
+    // 6. إلغاء الحجز وإرجاع المكان متاح في Firebase
+    document.getElementById('cancel-booking-btn').addEventListener('click', () => {
+      if (!selectedSlot) return;
+
+      db.ref('/').update({
+        [`slot${selectedSlot}`]: 'available',
+        gate_pin: 0
+      });
+
+      document.getElementById('ticket-section').classList.add('hidden');
+      selectedSlot = null;
+    });
+
+    // دالة تحديث شكل الكارت واللمبة والزرار
+    function updateSlotUI(slotNumber, state) {
+      const card = document.getElementById(`slot-${slotNumber}`);
+      const statusText = card.querySelector('.status');
+      const btn = card.querySelector('button');
+
+      card.className = `slot-card ${state}`;
+
+      if (state === 'available') {
+        statusText.innerText = 'Available';
+        btn.innerText = 'Book Now';
+        btn.disabled = false;
+      } else if (state === 'reserved') {
+        statusText.innerText = 'Reserved';
+        btn.innerText = 'Booked';
+        btn.disabled = true;
+      } else if (state === 'occupied') {
+        statusText.innerText = 'Occupied';
+        btn.innerText = 'Full';
+        btn.disabled = true;
+      }
+    }
+
+    // دالة تحديث شاشة الـ LCD فوق
+    function updateLCD() {
+      const freeCount = Object.values(slots).filter(status => status === 'available').length;
+      const lcd = document.getElementById('lcd-display');
+
+      if (freeCount === 0) {
+        lcd.innerText = 'SORRY - FULL';
+      } else {
+        lcd.innerText = `FREE: ${freeCount}/4 - WELCOME`;
+      }
+    }
+  </script>
+</body>
+</html>
