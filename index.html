@@ -17,11 +17,11 @@
   <div class="app-container">
     <header class="app-header">
       <h1>SmartPark IoT</h1>
-      <p class="subtitle">Automated Garage Booking System</p>
+      <p class="subtitle">Automated Garage Booking & Online Payment System</p>
 
-      <!-- زرار التبديل السريع للتجربة قدام المعيدة -->
+      <!-- زرار التبديل السريع بين وضع التجربة والوضع الفعلي -->
       <div class="demo-bar">
-        <span id="mode-label">Mode: Demo (2 EGP / sec)</span>
+        <span id="mode-label">Mode: Demo (20s | 2 EGP/s)</span>
         <button type="button" id="toggle-mode-btn" class="mini-btn">Switch to Real</button>
       </div>
 
@@ -34,7 +34,7 @@
         <span class="led"></span>
         <h3>Slot 01</h3>
         <p class="status">Available</p>
-        <div class="timer-badge hidden" id="timer-1">00:00 | 0.00 EGP</div>
+        <div class="timer-badge hidden" id="timer-1">00:20</div>
         <div class="card-actions" id="actions-1">
           <button onclick="handleSlotAction(1)">Book Now</button>
         </div>
@@ -44,7 +44,7 @@
         <span class="led"></span>
         <h3>Slot 02</h3>
         <p class="status">Available</p>
-        <div class="timer-badge hidden" id="timer-2">00:00 | 0.00 EGP</div>
+        <div class="timer-badge hidden" id="timer-2">00:20</div>
         <div class="card-actions" id="actions-2">
           <button onclick="handleSlotAction(2)">Book Now</button>
         </div>
@@ -54,7 +54,7 @@
         <span class="led"></span>
         <h3>Slot 03</h3>
         <p class="status">Available</p>
-        <div class="timer-badge hidden" id="timer-3">00:00 | 0.00 EGP</div>
+        <div class="timer-badge hidden" id="timer-3">00:20</div>
         <div class="card-actions" id="actions-3">
           <button onclick="handleSlotAction(3)">Book Now</button>
         </div>
@@ -64,7 +64,7 @@
         <span class="led"></span>
         <h3>Slot 04</h3>
         <p class="status">Available</p>
-        <div class="timer-badge hidden" id="timer-4">00:00 | 0.00 EGP</div>
+        <div class="timer-badge hidden" id="timer-4">00:20</div>
         <div class="card-actions" id="actions-4">
           <button onclick="handleSlotAction(4)">Book Now</button>
         </div>
@@ -72,12 +72,12 @@
     </div>
   </div>
 
-  <!-- نافذة الحجز في نص الشاشة (Popup Modal) -->
+  <!-- 1. نافذة الحجز في نص الشاشة -->
   <div id="booking-modal" class="modal-overlay hidden">
     <div class="modal-card">
       <button type="button" id="close-booking-x" class="close-x" title="Close">&times;</button>
       <h2>Book <span id="selected-slot-text">Slot 01</span></h2>
-      <p class="rate-hint">Rate: 2 EGP/sec (Demo) | 20 EGP/hr (Real)</p>
+      <p class="rate-hint">Auto-cancel: 20s (Demo) | Rate: 2 EGP/sec</p>
       <input type="text" id="driver-name" placeholder="Driver Name (e.g. Jana Mohamed)" />
       <input type="text" id="car-plate" placeholder="Car Plate (e.g. ABC 123)" />
       <div class="btn-row">
@@ -87,7 +87,7 @@
     </div>
   </div>
 
-  <!-- نافذة تذكرة الحجز والعداد المباشر في نص الشاشة -->
+  <!-- 2. نافذة تذكرة الحجز والعداد في نص الشاشة -->
   <div id="ticket-modal" class="modal-overlay hidden">
     <div class="modal-card">
       <button type="button" id="close-ticket-x" class="close-x" title="Minimize">&times;</button>
@@ -102,10 +102,15 @@
         Gate PIN: <span id="gate-pin">0000</span>
       </div>
 
-      <!-- عداد مدة الوقوف والتكلفة المباشرة -->
-      <div id="parking-meter-box" class="meter-box">
+      <!-- عداد الإلغاء التلقائي (قبل الوصول) -->
+      <div id="ticket-timer-box" class="ticket-timer">
+        Auto-cancel in: <strong id="ticket-countdown">00:20</strong>
+      </div>
+
+      <!-- عداد مدة الوقوف والتكلفة المباشرة (بعد الوصول) -->
+      <div id="parking-meter-box" class="meter-box hidden">
         <div class="meter-row">
-          <span>Duration:</span>
+          <span>Parked Duration:</span>
           <strong id="parked-duration">00:00</strong>
         </div>
         <div class="meter-row fee-highlight">
@@ -114,33 +119,89 @@
         </div>
       </div>
 
-      <button type="button" id="leave-spot-btn" class="warning-btn" style="margin-top: 12px;">
-        Leave (End & Pay)
+      <!-- أزرار مرحلة الحجز (قبل الوصول) -->
+      <div id="reserved-modal-actions" class="btn-row" style="margin-top: 12px;">
+        <button type="button" id="modal-arrive-btn" class="success">I Arrived (Park)</button>
+        <button type="button" id="modal-cancel-btn" class="danger">Cancel</button>
+      </div>
+
+      <!-- زرار المغادرة والدفع (بعد الوصول) -->
+      <button type="button" id="modal-leave-btn" class="warning-btn hidden" style="margin-top: 12px;">
+        Leave & Pay Online
       </button>
     </div>
   </div>
 
-  <!-- نافذة الفاتورة النهائية عند الضغط على Leave -->
-  <div id="receipt-modal" class="modal-overlay hidden">
-    <div class="modal-card receipt-card">
-      <h2>Parking Receipt</h2>
-      <p class="receipt-sub">Thank you for using SmartPark IoT</p>
+  <!-- 3. نافذة الدفع أونلاين (المكان لا يفتح إلا بعد تأكيد الدفع) -->
+  <div id="payment-modal" class="modal-overlay hidden">
+    <div class="modal-card payment-card">
+      <button type="button" id="close-payment-x" class="close-x" title="Back">&times;</button>
+      <h2>Online Checkout</h2>
+      <p class="rate-hint">Slot stays locked until online payment is confirmed</p>
 
       <div class="ticket-info">
-        <p><strong>Spot:</strong> <span id="rec-slot">Slot 01</span></p>
-        <p><strong>Driver:</strong> <span id="rec-driver">-</span></p>
-        <p><strong>Car Plate:</strong> <span id="rec-plate">-</span></p>
-        <p><strong>Total Duration:</strong> <span id="rec-duration">00:00</span></p>
-        <p><strong>Applied Rate:</strong> <span id="rec-rate">2 EGP / sec</span></p>
+        <p><strong>Spot:</strong> <span id="pay-slot">Slot 01</span> | <strong>Plate:</strong> <span id="pay-plate">-</span></p>
+        <p><strong>Duration:</strong> <span id="pay-duration">00:00</span></p>
       </div>
 
       <div class="total-due-box">
-        <span>Total Amount Due</span>
+        <span>Amount to Pay</span>
+        <strong id="pay-amount">0.00 EGP</strong>
+      </div>
+
+      <!-- اختيار طريقة الدفع أونلاين -->
+      <div class="pay-methods">
+        <button type="button" class="method-btn active" id="method-card" onclick="selectPaymentMethod('card')">
+          Visa / Mastercard
+        </button>
+        <button type="button" class="method-btn" id="method-wallet" onclick="selectPaymentMethod('wallet')">
+          InstaPay / Wallet
+        </button>
+      </div>
+
+      <!-- حقول البطاقة البنكية -->
+      <div id="card-fields" class="pay-fields">
+        <input type="text" id="card-number" maxlength="19" placeholder="Card Number (e.g. 4242 4242 4242 4242)" />
+        <div class="btn-row">
+          <input type="text" id="card-expiry" maxlength="5" placeholder="MM/YY" />
+          <input type="password" id="card-cvv" maxlength="3" placeholder="CVV" />
+        </div>
+      </div>
+
+      <!-- حقول انستاباي أو المحفظة -->
+      <div id="wallet-fields" class="pay-fields hidden">
+        <input type="text" id="wallet-account" placeholder="InstaPay IPA or Mobile Number (010...)" />
+      </div>
+
+      <button type="button" id="confirm-pay-btn" class="success" style="margin-top: 6px;">
+        Confirm Payment & Open Gate
+      </button>
+    </div>
+  </div>
+
+  <!-- 4. نافذة الفاتورة المدفوعة بعد تأكيد الدفع -->
+  <div id="receipt-modal" class="modal-overlay hidden">
+    <div class="modal-card receipt-card">
+      <div class="paid-badge">PAYMENT VERIFIED - GATE UNLOCKED</div>
+      <h2>Paid Receipt</h2>
+      <p class="receipt-sub">Thank you for using SmartPark IoT</p>
+
+      <div class="ticket-info">
+        <p><strong>Transaction ID:</strong> <span id="rec-tx">#SP-0000</span></p>
+        <p><strong>Spot:</strong> <span id="rec-slot">Slot 01</span></p>
+        <p><strong>Driver:</strong> <span id="rec-driver">-</span></p>
+        <p><strong>Car Plate:</strong> <span id="rec-plate">-</span></p>
+        <p><strong>Duration:</strong> <span id="rec-duration">00:00</span></p>
+        <p><strong>Payment Method:</strong> <span id="rec-method">Visa / Mastercard</span></p>
+      </div>
+
+      <div class="total-due-box">
+        <span>Total Paid Online</span>
         <strong id="rec-total">0.00 EGP</strong>
       </div>
 
       <button type="button" id="close-receipt-btn" class="success" style="margin-top: 14px;">
-        Done (Paid)
+        Done
       </button>
     </div>
   </div>
