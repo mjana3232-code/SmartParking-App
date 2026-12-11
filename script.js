@@ -10,13 +10,14 @@ const firebaseConfig = {
   measurementId: "G-YTGY0REHP6"
 };
 
-// تشغيل Firebase
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 
 let selectedSlot = null;
+let isDemoMode = true; // وضع العرض السريع 20 ثانية مفعّل افتراضياً للمناقشة
+let activeTimers = {}; // تخزين العدادات لكل مكان
+let warnedBookings = {}; // منع تكرار إشعار التحذير
 
-// حالة الأماكن الـ 4 في البداية
 const slots = {
   1: 'available',
   2: 'available',
@@ -24,8 +25,38 @@ const slots = {
   4: 'available'
 };
 
-// دالة لعرض التذكرة واسترجاع بياناتها
-function showTicket(bookingData) {
+// دالة إظهار الإشعارات أعلى الشاشة
+function showToast(message, type = 'success') {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.className = `toast show ${type}`;
+  clearTimeout(toast.hideTimeout);
+  toast.hideTimeout = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 3500);
+}
+
+// تنسيق الوقت بصيغة MM:SS
+function formatTime(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
+}
+
+// زرار التبديل بين وضع Demo (20 ثانية) ووضع Real (15 دقيقة)
+document.getElementById('toggle-mode-btn').addEventListener('click', () => {
+  isDemoMode = !isDemoMode;
+  document.getElementById('mode-label').innerText = isDemoMode
+    ? 'Mode: Demo (20s timeout)'
+    : 'Mode: Real (15m timeout)';
+  document.getElementById('toggle-mode-btn').innerText = isDemoMode
+    ? 'Switch to 15m'
+    : 'Switch to 20s';
+  showToast(isDemoMode ? 'Demo Mode: 20 seconds auto-cancel' : 'Real Mode: 15 minutes auto-cancel');
+});
+
+// عرض تذكرة الحجز النشط
+function showTicket(bookingData, currentState = 'reserved') {
   selectedSlot = bookingData.slot;
   document.getElementById('ticket-slot').innerText = `Slot 0${bookingData.slot}`;
   document.getElementById('ticket-driver').innerText = bookingData.driverName;
@@ -34,20 +65,116 @@ function showTicket(bookingData) {
 
   document.getElementById('booking-section').classList.add('hidden');
   document.getElementById('ticket-section').classList.remove('hidden');
+
+  const timerBox = document.getElementById('ticket-timer-box');
+  const arrivalBtn = document.getElementById('confirm-arrival-btn');
+  const cancelBtn = document.getElementById('cancel-booking-btn');
+  const leaveBtn = document.getElementById('leave-spot-btn');
+
+  if (currentState === 'occupied') {
+    timerBox.innerHTML = 'Status: <strong>Car Parked (Timer Stopped)</strong>';
+    timerBox.classList.remove('urgent');
+    arrivalBtn.classList.add('hidden');
+    cancelBtn.classList.add('hidden');
+    leaveBtn.classList.remove('hidden');
+  } else {
+    arrivalBtn.classList.remove('hidden');
+    cancelBtn.classList.remove('hidden');
+    leaveBtn.classList.add('hidden');
+  }
 }
 
-// دالة موحدة لإلغاء الحجز من Firebase والمتصفح
-function cancelCurrentBooking(slotNumber) {
+// إلغاء الحجز وتحديث Firebase
+function cancelCurrentBooking(slotNumber, reason = 'manual') {
   if (!slotNumber) return;
+
+  stopSlotTimer(slotNumber);
 
   db.ref('/').update({
     [`slot${slotNumber}`]: 'available',
+    [`slot${slotNumber}_expiresAt`]: null,
     gate_pin: 0
   });
 
-  localStorage.removeItem('smartParkBooking');
-  document.getElementById('ticket-section').classList.add('hidden');
-  selectedSlot = null;
+  const savedBooking = JSON.parse(localStorage.getItem('smartParkBooking'));
+  if (savedBooking && savedBooking.slot === slotNumber) {
+    localStorage.removeItem('smartParkBooking');
+    document.getElementById('ticket-section').classList.add('hidden');
+    selectedSlot = null;
+  }
+
+  if (reason === 'timeout') {
+    showToast(`Slot 0${slotNumber} auto-cancelled! Driver did not arrive on time.`, 'error');
+  } else if (reason === 'left') {
+    showToast(`Slot 0${slotNumber} is now available again.`, 'success');
+  } else {
+    showToast(`Booking for Slot 0${slotNumber} cancelled.`, 'warning');
+  }
+}
+
+// إيقاف العداد لمكان معين
+function stopSlotTimer(slotNumber) {
+  if (activeTimers[slotNumber]) {
+    clearInterval(activeTimers[slotNumber]);
+    delete activeTimers[slotNumber];
+  }
+  delete warnedBookings[slotNumber];
+  const badge = document.getElementById(`timer-${slotNumber}`);
+  if (badge) {
+    badge.classList.add('hidden');
+    badge.classList.remove('urgent');
+  }
+}
+
+// تشغيل العداد التنازلي بناءً على وقت الانتهاء المحفوظ في Firebase
+function startSlotTimer(slotNumber, expiresAt) {
+  stopSlotTimer(slotNumber);
+  if (!expiresAt) return;
+
+  const badge = document.getElementById(`timer-${slotNumber}`);
+
+  const updateTick = () => {
+    const remainingMs = expiresAt - Date.now();
+    const remainingSec = Math.ceil(remainingMs / 1000);
+
+    if (remainingSec <= 0) {
+      stopSlotTimer(slotNumber);
+      // لو المكان لسه reserved والوقت خلص -> إلغاء تلقائي فوراً
+      if (slots[slotNumber] === 'reserved') {
+        cancelCurrentBooking(slotNumber, 'timeout');
+      }
+      return;
+    }
+
+    const formatted = formatTime(remainingSec);
+    if (badge) {
+      badge.classList.remove('hidden');
+      badge.textContent = formatted;
+    }
+
+    // تحديث العداد جوه التذكرة لو ده حجز اليوزر الحالي
+    const savedBooking = JSON.parse(localStorage.getItem('smartParkBooking'));
+    if (savedBooking && savedBooking.slot === slotNumber) {
+      const ticketBox = document.getElementById('ticket-timer-box');
+      ticketBox.innerHTML = `Auto-cancel in: <strong id="ticket-countdown">${formatted}</strong>`;
+    }
+
+    // تنبيه لما يتبقى 5 ثواني في الديمو أو دقيقتين في الوضع العادي
+    const warningThreshold = isDemoMode ? 5 : 120;
+    if (remainingSec <= warningThreshold) {
+      if (badge) badge.classList.add('urgent');
+      if (savedBooking && savedBooking.slot === slotNumber) {
+        document.getElementById('ticket-timer-box').classList.add('urgent');
+        if (!warnedBookings[slotNumber]) {
+          warnedBookings[slotNumber] = true;
+          showToast(`Warning: ${remainingSec}s left before Slot 0${slotNumber} auto-cancels!`, 'warning');
+        }
+      }
+    }
+  };
+
+  updateTick();
+  activeTimers[slotNumber] = setInterval(updateTick, 1000);
 }
 
 // 2. المزامنة اللحظية مع Firebase
@@ -58,18 +185,26 @@ db.ref('/').on('value', (snapshot) => {
   const savedBooking = JSON.parse(localStorage.getItem('smartParkBooking'));
 
   for (let i = 1; i <= 4; i++) {
-    const status = data[`slot${i}`];
-    if (status) {
-      slots[i] = status;
-      updateSlotUI(i, status, savedBooking);
+    const status = data[`slot${i}`] || 'available';
+    const expiresAt = data[`slot${i}_expiresAt`];
+    slots[i] = status;
+
+    updateSlotUI(i, status, savedBooking);
+
+    if (status === 'reserved' && expiresAt) {
+      startSlotTimer(i, expiresAt);
+    } else {
+      stopSlotTimer(i);
     }
   }
+
   updateLCD();
 
-  // التأكد من حالة الحجز المحفوظ في المتصفح
+  // مزامنة التذكرة المحفوظة للمستخدم
   if (savedBooking) {
-    if (data[`slot${savedBooking.slot}`] === 'reserved') {
-      showTicket(savedBooking);
+    const remoteState = data[`slot${savedBooking.slot}`];
+    if (remoteState === 'reserved' || remoteState === 'occupied') {
+      showTicket(savedBooking, remoteState);
     } else {
       localStorage.removeItem('smartParkBooking');
       document.getElementById('ticket-section').classList.add('hidden');
@@ -78,22 +213,19 @@ db.ref('/').on('value', (snapshot) => {
   }
 });
 
-// 3. التعامل مع الضغط على زرار الكارت (سواء للحجز أو للإلغاء المباشر)
-function openBooking(slotNumber) {
+// 3. التعامل مع الضغط على زرار الكارت
+function handleSlotAction(slotNumber) {
   const savedBooking = JSON.parse(localStorage.getItem('smartParkBooking'));
 
-  // لو المستخدم ضغط على نفس المكان اللي هو حاجزه -> نلغي الحجز
   if (slots[slotNumber] === 'reserved' && savedBooking && savedBooking.slot === slotNumber) {
-    const confirmCancel = confirm(`هل تريد إلغاء حجز Slot 0${slotNumber}؟`);
-    if (confirmCancel) {
-      cancelCurrentBooking(slotNumber);
+    if (confirm(`Cancel reservation for Slot 0${slotNumber}?`)) {
+      cancelCurrentBooking(slotNumber, 'manual');
     }
     return;
   }
 
-  // منع حجز أكتر من مكان في نفس الوقت
   if (savedBooking) {
-    alert('لديك حجز نشط بالفعل! قم بإلغائه أولاً لحجز مكان آخر.');
+    showToast('You already have an active booking!', 'warning');
     return;
   }
 
@@ -105,26 +237,29 @@ function openBooking(slotNumber) {
   document.getElementById('ticket-section').classList.add('hidden');
 }
 
-// 4. قفل الفورم لو المستخدم غير رأيه
+// قفل الفورم
 document.getElementById('cancel-form-btn').addEventListener('click', () => {
   document.getElementById('booking-section').classList.add('hidden');
   selectedSlot = null;
 });
 
-// 5. تأكيد الحجز وإرسال البيانات لـ Firebase وحفظها في المتصفح
+// 4. تأكيد الحجز وحساب وقت الانتهاء
 document.getElementById('confirm-btn').addEventListener('click', () => {
   const driverName = document.getElementById('driver-name').value.trim();
   const carPlate = document.getElementById('car-plate').value.trim();
 
   if (!driverName || !carPlate) {
-    alert('Please enter both Driver Name and Car Plate!');
+    showToast('Please enter both Driver Name and Car Plate!', 'error');
     return;
   }
 
   const randomPin = Math.floor(1000 + Math.random() * 9000);
+  const durationMs = isDemoMode ? 20 * 1000 : 15 * 60 * 1000;
+  const expiresAt = Date.now() + durationMs;
 
   db.ref('/').update({
     [`slot${selectedSlot}`]: 'reserved',
+    [`slot${selectedSlot}_expiresAt`]: expiresAt,
     gate_pin: randomPin
   });
 
@@ -136,20 +271,44 @@ document.getElementById('confirm-btn').addEventListener('click', () => {
   };
   localStorage.setItem('smartParkBooking', JSON.stringify(bookingData));
 
-  showTicket(bookingData);
+  showTicket(bookingData, 'reserved');
+  showToast(`Slot 0${selectedSlot} reserved! Arrive before timer ends.`);
 
   document.getElementById('driver-name').value = '';
   document.getElementById('car-plate').value = '';
 });
 
-// 6. زرار الإلغاء اللي جوه التذكرة (لو حابة تستخدميه هو كمان شغال)
+// 5. زرار تأكيد الوصول (يوقف العداد ويحول المكان لـ Occupied)
+document.getElementById('confirm-arrival-btn').addEventListener('click', () => {
+  const savedBooking = JSON.parse(localStorage.getItem('smartParkBooking'));
+  if (!savedBooking) return;
+
+  const slotNum = savedBooking.slot;
+  stopSlotTimer(slotNum);
+
+  db.ref('/').update({
+    [`slot${slotNum}`]: 'occupied',
+    [`slot${slotNum}_expiresAt`]: null
+  });
+
+  showToast(`Welcome ${savedBooking.driverName}! Slot 0${slotNum} is now Occupied.`);
+});
+
+// 6. زرار إلغاء الحجز يدوياً
 document.getElementById('cancel-booking-btn').addEventListener('click', () => {
   const savedBooking = JSON.parse(localStorage.getItem('smartParkBooking'));
   const slotToCancel = selectedSlot || (savedBooking ? savedBooking.slot : null);
-  cancelCurrentBooking(slotToCancel);
+  cancelCurrentBooking(slotToCancel, 'manual');
 });
 
-// دالة تحديث شكل الكارت واللمبة والزرار
+// 7. زرار المغادرة بعد انتهاء الركنة
+document.getElementById('leave-spot-btn').addEventListener('click', () => {
+  const savedBooking = JSON.parse(localStorage.getItem('smartParkBooking'));
+  if (!savedBooking) return;
+  cancelCurrentBooking(savedBooking.slot, 'left');
+});
+
+// تحديث شكل الكارت والزرار
 function updateSlotUI(slotNumber, state, savedBooking = null) {
   const card = document.getElementById(`slot-${slotNumber}`);
   const statusText = card.querySelector('.status');
@@ -163,25 +322,30 @@ function updateSlotUI(slotNumber, state, savedBooking = null) {
     btn.disabled = false;
   } else if (state === 'reserved') {
     statusText.innerText = 'Reserved';
-    // لو المكان ده محجوز بواسطة نفس الشخص على الجهاز ده، نفتحله الزرار عشان يقدر يلغي
     if (savedBooking && savedBooking.slot === slotNumber) {
       btn.innerText = 'Cancel Booking';
       btn.disabled = false;
     } else {
-      btn.innerText = 'Booked';
+      btn.innerText = 'Reserved';
       btn.disabled = true;
     }
+  } else if (state === 'occupied') {
+    statusText.innerText = 'Occupied';
+    btn.innerText = 'In Use';
+    btn.disabled = true;
   }
 }
 
-// دالة تحديث شاشة الـ LCD فوق
+// تحديث شاشة الـ LCD
 function updateLCD() {
   const freeCount = Object.values(slots).filter(status => status === 'available').length;
   const lcd = document.getElementById('lcd-display');
 
   if (freeCount === 0) {
     lcd.innerText = 'SORRY - FULL';
+    lcd.classList.add('full');
   } else {
     lcd.innerText = `FREE: ${freeCount}/4 - WELCOME`;
+    lcd.classList.remove('full');
   }
 }
